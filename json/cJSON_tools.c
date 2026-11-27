@@ -50,6 +50,12 @@ int getfield_int(cJSON *obj, const char *label, int *retval)
     case cJSON_Number:
         *retval = item->valueint;
         break;
+    case cJSON_False:
+        *retval = 0;
+        break;
+    case cJSON_True:
+        *retval = 1;
+        break;
     default:
         return -ERR_JSON_DATA_TYPE;
         break;
