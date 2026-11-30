@@ -85,7 +85,12 @@ static int match_url_path(const char* full_path, WEB_API_PATH* apis, WEB_API_PAT
         return -1;
     }
     // 判断是否是叶子
-    if (0==path->path[path_len] && ' '==full_path[path_len])
+    // 注：mongoose 解析请求行时会把 URI 的查询串切出去（hm->uri.len 只到 '?' 之前，
+    //     见 base/mongoose/mongoose.c 的 mg_http_parse），故 full_path[path_len] 可能是：
+    //     空格（无查询串）/'?'（带查询串，如 /api/v1/system/file/download?name=logs）/'\\0'（防御）
+    //     三者都表示路径到此结束，均按叶子处理；否则视为前缀，继续向下级表匹配
+    if (0==path->path[path_len]
+            && (' '==full_path[path_len] || '?'==full_path[path_len] || '\0'==full_path[path_len]))
     {
         //printf("%s 是叶子\n", path->path);
         // 是叶子，返回回调函数，成功返回
@@ -110,8 +115,11 @@ static void webEventCb(struct mg_connection *c, int ev, void *ev_data, void *fn_
         // http请求
         struct mg_http_message *hm = (struct mg_http_message*)ev_data;
         //printf("\n\n%s\n\n", hm->method.ptr);
-        if (0==memcmp(hm->method.ptr, "OPTIONS", hm->method.len)) {
-            mg_http_reply(c, 200, "Content-Type:application/json;charset=utf-8\r\n", "");
+        // 跨域预检请求：直接短路回 204 并带上允许的方法与请求头
+        // 说明：原实现未处理 OPTIONS，浏览器预检必然失败（JSON POST 无法跨域直连，GET 可以）
+        if (0==mg_vcasecmp(&hm->method, "OPTIONS"))
+        {
+            mg_http_reply(c, 204, WEB_CORS_HEADERS, "");
             return ;
         }
         //printf("\n\n%s\n\n", hm->method.ptr);
@@ -173,8 +181,8 @@ static void webEventCb(struct mg_connection *c, int ev, void *ev_data, void *fn_
             // 转字符串，发送
             char* jsonstr = cJSON_PrintUnformatted(root);
             //LOG_D("repy http %s\n", jsonstr);
-            // 回复
-            mg_http_reply(c, httpCode, "Content-Type:application/json;charset=utf-8\r\n", jsonstr);
+            // 回复（业务层统一输出跨域头，见 web_config.h 的 WEB_CORS_HEADERS）
+            mg_http_reply(c, httpCode, WEB_CORS_HEADERS "Content-Type:application/json;charset=utf-8\r\n", jsonstr);
             free(jsonstr);
             jsonstr = NULL;
             //
