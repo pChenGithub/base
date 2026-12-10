@@ -35,7 +35,7 @@
 /** 停止取址时等待线程收尾的超时（秒） */
 #define DHCP_STOP_S         3
 /** 会话失败/异常结束后的重试节流间隔（毫秒），避免 udhcpc 立刻退出时高频重建 */
-#define DHCP_RETRY_MS       1000
+#define DHCP_RETRY_MS       10000
 /** 取址失败判定时长（秒）：会话内超过该时长仍未拿到租约即上报一次 FAIL；
  *  取值依据：udhcpc 默认约 9 秒完成一轮重试（-t 3 次 × -T 3 秒），留余量避免误判 */
 #define DHCP_FAIL_REPORT_S  10
