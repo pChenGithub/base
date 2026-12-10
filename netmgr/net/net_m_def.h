@@ -285,6 +285,8 @@ typedef struct {
  *          全部作为消息进入同一线程串行处理，业务无需驱动任何刷新接口。
  *          配置内容在函数内复制，调用返回后外部可释放；配置非法（启用链路优先级冲突、
  *          必填项缺失）返回 -NETMGRERR_CONF 且不启动。
+ *          允许三条链路全部关闭：此时服务正常启动、链路均为 DISABLED、不改动系统默认路由，
+ *          之后可用 netm_link_enable / netm_eth_set / netm_wifi_set 逐条启用。
  * @param conf 总配置，不可为空
  * @param cb   事件回调，可为空（不需要通知时）
  * @param user 回调透传的用户指针，可为空

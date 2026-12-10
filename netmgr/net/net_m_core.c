@@ -412,32 +412,24 @@ static int core_conf_check(const NET_M_CONF* conf)
 {
     unsigned char prio[NET_M_TYPE_MAX]; /* 已占用的优先级 */
     int used = 0;                       /* 已登记数量 */
-    int want = 0;                       /* 启用链路数量 */
     int i = 0;                          /* 登记下标，从 0 开始 */
     int j = 0;                          /* 比较下标，从 0 开始 */
 
+    /* 允许三条链路全部关闭：此时服务照常启动，链路均为 DISABLED，可后续逐条启用 */
     if (conf->eth.enable)
     {
         prio[used] = conf->eth.prio;
         ++used;
-        ++want;
     }
     if (conf->wifi.enable)
     {
         prio[used] = conf->wifi.prio;
         ++used;
-        ++want;
     }
     if (conf->cell.enable)
     {
         prio[used] = conf->cell.prio;
         ++used;
-        ++want;
-    }
-
-    if (0 == want)
-    {
-        return -NETMGRERR_CONF;
     }
 
     for (i = 0; i < used; ++i)
@@ -769,13 +761,27 @@ static int core_do_start(void)
     }
     net_m_arb_reset(&g_mgr.arb);
 
-    /* 接管默认路由所有权：清掉外部（DHCP 脚本/手工配置）的默认路由，
-       否则它们会与按 metric 下发的条目冲突（同 metric 不同网关报 File exists），
-       导致该接口装不上默认路由、进而取不到网关而永远判 DOWN */
-    ret = netmgr_route_clear_defaults();
-    if (ret < 0 && 0 == err)
+    /* 先统计启用链路数：全禁用时允许启动（服务常驻、链路均为 DISABLED），
+       且此时不触碰系统默认路由，避免"没启用任何链路却把外部默认路由清掉" */
+    for (i = 0; i < NET_M_TYPE_MAX; ++i)
     {
-        err = ret; /* 清理失败不阻断启动，由链路状态与故障码体现 */
+        (void)core_conf_of((NET_M_TYPE)i, &enable);
+        if (0 != enable)
+        {
+            ++want;
+        }
+    }
+
+    if (0 != want)
+    {
+        /* 接管默认路由所有权：清掉外部（DHCP 脚本/手工配置）的默认路由，
+           否则它们会与按 metric 下发的条目冲突（同 metric 不同网关报 File exists），
+           导致该接口装不上默认路由、进而取不到网关而永远判 DOWN */
+        ret = netmgr_route_clear_defaults();
+        if (ret < 0 && 0 == err)
+        {
+            err = ret; /* 清理失败不阻断启动，由链路状态与故障码体现 */
+        }
     }
 
     for (i = 0; i < NET_M_TYPE_MAX; ++i)
@@ -806,9 +812,9 @@ static int core_do_start(void)
         }
     }
 
-    if (0 == want || fail >= want)
+    if (0 != want && fail >= want)
     {
-        /* 全部失败：不留下半启动状态 */
+        /* 启用的链路全部失败：不留下半启动状态（全禁用配置不属失败） */
         for (i = 0; i < NET_M_TYPE_MAX; ++i)
         {
             if (0 != g_mgr.link[i].enable)
