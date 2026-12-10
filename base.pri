@@ -1,3 +1,5 @@
+INCLUDEPATH += $$PWD
+HEADERS += $$PWD/base_errno.h
 # mongoose
 contains (DEFINES, M_MONGOOSE) {
 include ($$PWD/mongoose/mongoose.pri)
@@ -62,4 +64,6 @@ include ($$PWD/modbus/modbus.pri)
 contains(DEFINES, M_ZINT) {
 include ($$PWD/zint/zint.pri)
 }
+# sys ops
+include ($$PWD/misc/sys.pri)
 
